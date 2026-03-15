@@ -1,6 +1,7 @@
 package com.rookies5.myspringbootlab.repository;
 
 import com.rookies5.myspringbootlab.entity.Book;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
@@ -17,108 +18,59 @@ public class BookRepositoryTest {
     @Autowired
     private BookRepository bookRepository;
 
-    // 도서 등록 테스트
     @Test
+    @DisplayName("도서 등록 테스트")
     void testCreateBook() {
+        Book book = new Book(null, "테스트 도서", "홍길동", "ISBN-123", 15000, LocalDate.now());
+        Book savedBook = bookRepository.save(book);
 
-        Book book = new Book(
-                "스프링 부트 입문",
-                "홍길동",
-                "9788956746425",
-                LocalDate.of(2025,5,7),
-                30000
-        );
-
-        Book saved = bookRepository.save(book);
-
-        assertThat(saved.getId()).isNotNull();
+        assertThat(savedBook.getId()).isNotNull();
+        assertThat(savedBook.getTitle()).isEqualTo("테스트 도서");
     }
 
-    // ISBN으로 도서 조회 테스트
     @Test
+    @DisplayName("ISBN으로 도서 조회 테스트")
     void testFindByIsbn() {
+        bookRepository.save(new Book(null, "Java 기초", "이순신", "ISBN-100", 20000, LocalDate.now()));
 
-        Book book = new Book(
-                "스프링 부트 입문",
-                "홍길동",
-                "9788956746425",
-                LocalDate.of(2025,5,7),
-                30000
-        );
+        Optional<Book> found = bookRepository.findByIsbn("ISBN-100");
 
-        bookRepository.save(book);
-
-        Optional<Book> result = bookRepository.findByIsbn("9788956746425");
-
-        assertThat(result).isPresent();
-        assertThat(result.get().getTitle()).isEqualTo("스프링 부트 입문");
+        assertThat(found).isPresent();
+        assertThat(found.get().getAuthor()).isEqualTo("이순신");
     }
 
-    // 저자명으로 도서 목록 조회 테스트
     @Test
+    @DisplayName("저자명으로 도서 목록 조회 테스트")
     void testFindByAuthor() {
+        bookRepository.save(new Book(null, "Spring A", "김철수", "ISBN-A", 10000, LocalDate.now()));
+        bookRepository.save(new Book(null, "Spring B", "김철수", "ISBN-B", 12000, LocalDate.now()));
 
-        bookRepository.save(new Book(
-                "스프링 부트 입문",
-                "홍길동",
-                "9788956746425",
-                LocalDate.of(2025,5,7),
-                30000
-        ));
+        List<Book> books = bookRepository.findByAuthor("김철수");
 
-        bookRepository.save(new Book(
-                "JPA 프로그래밍",
-                "홍길동",
-                "9788956746432",
-                LocalDate.of(2025,4,30),
-                35000
-        ));
-
-        List<Book> books = bookRepository.findByAuthor("홍길동");
-
-        assertThat(books.size()).isEqualTo(2);
+        assertThat(books).hasSize(2);
     }
 
-    // 도서 정보 수정 테스트
     @Test
+    @DisplayName("도서 정보 수정 테스트")
     void testUpdateBook() {
+        Book book = bookRepository.save(new Book(null, "Original", "Author", "ISBN-X", 5000, LocalDate.now()));
 
-        Book book = new Book(
-                "스프링 부트 입문",
-                "홍길동",
-                "9788956746425",
-                LocalDate.of(2025,5,7),
-                30000
-        );
+        book.setTitle("Updated Title");
+        book.setPrice(9900);
+        Book updatedBook = bookRepository.save(book);
 
-        Book saved = bookRepository.save(book);
-
-        saved.setPrice(32000);
-        bookRepository.save(saved);
-
-        Optional<Book> updated = bookRepository.findById(saved.getId());
-
-        assertThat(updated.get().getPrice()).isEqualTo(32000);
+        assertThat(updatedBook.getTitle()).isEqualTo("Updated Title");
+        assertThat(updatedBook.getPrice()).isEqualTo(9900);
     }
 
-    // 도서 삭제 테스트
     @Test
+    @DisplayName("도서 삭제 테스트")
     void testDeleteBook() {
+        Book book = bookRepository.save(new Book(null, "Delete Me", "Author", "ISBN-D", 0, LocalDate.now()));
+        Long id = book.getId();
 
-        Book book = new Book(
-                "스프링 부트 입문",
-                "홍길동",
-                "9788956746425",
-                LocalDate.of(2025,5,7),
-                30000
-        );
+        bookRepository.deleteById(id);
 
-        Book saved = bookRepository.save(book);
-
-        bookRepository.deleteById(saved.getId());
-
-        Optional<Book> result = bookRepository.findById(saved.getId());
-
-        assertThat(result).isEmpty();
+        assertThat(bookRepository.findById(id)).isEmpty();
     }
 }
