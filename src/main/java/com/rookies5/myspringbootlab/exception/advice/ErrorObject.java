@@ -1,4 +1,4 @@
-package com.rookies5.myspringbootlab.advice;
+package com.rookies5.myspringbootlab.exception.advice;
 
 import lombok.Data;
 import java.time.LocalDateTime;

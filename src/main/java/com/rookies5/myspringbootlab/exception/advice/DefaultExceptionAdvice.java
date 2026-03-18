@@ -1,4 +1,4 @@
-package com.rookies5.myspringbootlab.advice;
+package com.rookies5.myspringbootlab.exception.advice;
 
 import com.rookies5.myspringbootlab.exception.BusinessException;
 import org.springframework.http.ResponseEntity;
