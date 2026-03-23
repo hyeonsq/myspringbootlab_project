@@ -115,8 +115,11 @@ public class BookService {
                 detail.setBook(book);
                 book.setBookDetail(detail);
             }
-            detail.setDescription(request.getDetailRequest().getDescription());
-            detail.setLanguage(request.getDetailRequest().getLanguage());
+            BookDetailDTO detailReq = request.getDetailRequest();
+            detail.setDescription(detailReq.getDescription());
+            detail.setLanguage(detailReq.getLanguage());
+//            detail.setDescription(request.getDetailRequest().getDescription());
+//            detail.setLanguage(request.getDetailRequest().getLanguage());
             detail.setPageCount(request.getDetailRequest().getPageCount());
             detail.setPublisher(request.getDetailRequest().getPublisher());
             detail.setCoverImageUrl(request.getDetailRequest().getCoverImageUrl());
@@ -136,5 +139,54 @@ public class BookService {
         Book book = bookRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Book not found with id: " + id));
         bookRepository.delete(book);
+    }
+
+    public Response patchBook(Long id, PatchRequest request) {
+        Book book = bookRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Book not found with id: " + id));
+
+        if (request.getIsbn() != null && !book.getIsbn().equals(request.getIsbn())) {
+            if (bookRepository.existsByIsbn(request.getIsbn())) {
+                throw new IllegalArgumentException("ISBN already exists: " + request.getIsbn());
+            }
+            book.setIsbn(request.getIsbn());
+        }
+
+        if (request.getTitle() != null) book.setTitle(request.getTitle());
+        if (request.getAuthor() != null) book.setAuthor(request.getAuthor());
+        if (request.getPrice() != null) book.setPrice(request.getPrice());
+        if (request.getPublishDate() != null) book.setPublishDate(request.getPublishDate());
+
+        if (request.getDetailRequest() != null) {
+            updateBookDetailFields(book, request.getDetailRequest());
+        }
+
+        return Response.fromEntity(book);
+    }
+
+    // PATCH /api/books/{id}/detail : 상세 정보만 부분 수정
+    public Response patchBookDetail(Long id, BookDetailPatchRequest detailRequest) {
+        Book book = bookRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Book not found: " + id));
+
+        updateBookDetailFields(book, detailRequest);
+        return Response.fromEntity(book);
+    }
+
+    // BookDetail 필드 업데이트 공통 로직
+    private void updateBookDetailFields(Book book, BookDetailPatchRequest dReq) {
+        BookDetail detail = book.getBookDetail();
+        if (detail == null) {
+            detail = new BookDetail();
+            detail.setBook(book);
+            book.setBookDetail(detail);
+        }
+
+        if (dReq.getDescription() != null) detail.setDescription(dReq.getDescription());
+        if (dReq.getLanguage() != null) detail.setLanguage(dReq.getLanguage());
+        if (dReq.getPageCount() != null) detail.setPageCount(dReq.getPageCount());
+        if (dReq.getPublisher() != null) detail.setPublisher(dReq.getPublisher());
+        if (dReq.getCoverImageUrl() != null) detail.setCoverImageUrl(dReq.getCoverImageUrl());
+        if (dReq.getEdition() != null) detail.setEdition(dReq.getEdition());
     }
 }

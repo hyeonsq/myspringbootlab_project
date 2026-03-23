@@ -58,6 +58,35 @@ public class BookDTO {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    public static class PatchRequest {
+        private String title;
+        private String author;
+        @Pattern(regexp = "^(?=(?:\\D*\\d){10}(?:(?:\\D*\\d){3})?$)[\\d-]+$",
+                message = "ISBN must be valid")
+        private String isbn;
+        @PositiveOrZero(message = "Price must be positive or zero")
+        private Integer price;
+        private LocalDate publishDate;
+        private BookDetailPatchRequest detailRequest;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class BookDetailPatchRequest {
+        private String description;
+        private String language;
+        private Integer pageCount;
+        private String publisher;
+        private String coverImageUrl;
+        private String edition;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
     public static class Response {
         private Long id;
         private String title;
@@ -65,7 +94,7 @@ public class BookDTO {
         private String isbn;
         private Integer price;
         private LocalDate publishDate;
-        private BookDetailResponse detail;
+        private BookDetailResponse detailRequest;
 
         public static Response fromEntity(Book book) {
             BookDetailResponse detailResponse = book.getBookDetail() != null
@@ -87,7 +116,7 @@ public class BookDTO {
                     .isbn(book.getIsbn())
                     .price(book.getPrice())
                     .publishDate(book.getPublishDate())
-                    .detail(detailResponse)
+                    .detailRequest(detailResponse)
                     .build();
         }
     }
