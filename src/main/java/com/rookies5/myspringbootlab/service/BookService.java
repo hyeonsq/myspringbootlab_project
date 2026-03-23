@@ -2,79 +2,139 @@ package com.rookies5.myspringbootlab.service;
 
 import com.rookies5.myspringbootlab.controller.dto.BookDTO.*;
 import com.rookies5.myspringbootlab.entity.Book;
-import com.rookies5.myspringbootlab.exception.BusinessException;
+import com.rookies5.myspringbootlab.entity.BookDetail;
+import com.rookies5.myspringbootlab.repository.BookDetailRepository;
 import com.rookies5.myspringbootlab.repository.BookRepository;
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional
 public class BookService {
 
     private final BookRepository bookRepository;
+    private final BookDetailRepository bookDetailRepository;
 
-    // 1. 도서 등록
-    @Transactional
-    public BookResponse createBook(BookCreateRequest request) {
-        Book book = request.toEntity();
-        Book savedBook = bookRepository.save(book);
-        return BookResponse.from(savedBook);
-    }
-
-    // 2. 전체 도서 조회
-    public List<BookResponse> getAllBooks() {
+    // 1. 모든 책 조회
+    @Transactional(Transactional.TxType.SUPPORTS)
+    public List<Response> getAllBooks() {
         return bookRepository.findAll().stream()
-                .map(BookResponse::from)
-                .toList();
+                .map(Response::fromEntity)
+                .collect(Collectors.toList());
     }
 
-    // 3. ID로 도서 조회
-    public BookResponse getBookById(Long id) {
-        return bookRepository.findById(id)
-                .map(BookResponse::from)
-                .orElseThrow(() -> new BusinessException("해당 ID의 도서가 없습니다: " + id, HttpStatus.NOT_FOUND));
-    }
-
-    // 4. ISBN으로 도서 조회
-    public BookResponse getBookByIsbn(String isbn) {
-        return bookRepository.findByIsbn(isbn)
-                .map(BookResponse::from)
-                .orElseThrow(() -> new BusinessException("ISBN에 해당하는 도서가 없습니다: " + isbn, HttpStatus.NOT_FOUND));
-    }
-
-    // 5. 저자명으로 도서 목록 조회
-    public List<BookResponse> getBooksByAuthor(String author) {
-        List<Book> books = bookRepository.findByAuthor(author);
-        return books.stream()
-                .map(BookResponse::from)
-                .toList();
-    }
-
-    // 6. 도서 정보 수정
-    @Transactional
-    public BookResponse updateBook(Long id, BookUpdateRequest request) {
+    // 2. ID로 책 조회
+    @Transactional(Transactional.TxType.SUPPORTS)
+    public Response getBookById(Long id) {
         Book book = bookRepository.findById(id)
-                .orElseThrow(() -> new BusinessException("수정할 도서가 존재하지 않습니다. ID: " + id, HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new IllegalArgumentException("Book not found with id: " + id));
+        return Response.fromEntity(book);
+    }
+
+    // 3. ISBN으로 책 조회
+    @Transactional(Transactional.TxType.SUPPORTS)
+    public Response getBookByIsbn(String isbn) {
+        Book book = bookRepository.findByIsbn(isbn)
+                .orElseThrow(() -> new IllegalArgumentException("Book not found with ISBN: " + isbn));
+        return Response.fromEntity(book);
+    }
+
+    // 4. 저자명으로 책 검색
+    @Transactional(Transactional.TxType.SUPPORTS)
+    public List<Response> getBooksByAuthor(String author) {
+        return bookRepository.findByAuthorContainingIgnoreCase(author).stream()
+                .map(Response::fromEntity)
+                .collect(Collectors.toList());
+    }
+
+    // 5. 제목으로 책 검색
+    @Transactional(Transactional.TxType.SUPPORTS)
+    public List<Response> getBooksByTitle(String title) {
+        return bookRepository.findByTitleContainingIgnoreCase(title).stream()
+                .map(Response::fromEntity)
+                .collect(Collectors.toList());
+    }
+
+    // 6. 책 생성
+    public Response createBook(Request request) {
+        if (bookRepository.existsByIsbn(request.getIsbn())) {
+            throw new IllegalArgumentException("ISBN already exists: " + request.getIsbn());
+        }
+
+        Book book = Book.builder()
+                .title(request.getTitle())
+                .author(request.getAuthor())
+                .isbn(request.getIsbn())
+                .price(request.getPrice())
+                .publishDate(request.getPublishDate())
+                .build();
+
+        // BookDetail 생성 및 연관 설정
+        if (request.getDetailRequest() != null) {
+            BookDetail detail = BookDetail.builder()
+                    .description(request.getDetailRequest().getDescription())
+                    .language(request.getDetailRequest().getLanguage())
+                    .pageCount(request.getDetailRequest().getPageCount())
+                    .publisher(request.getDetailRequest().getPublisher())
+                    .coverImageUrl(request.getDetailRequest().getCoverImageUrl())
+                    .edition(request.getDetailRequest().getEdition())
+                    .book(book)
+                    .build();
+            book.setBookDetail(detail);
+        }
+
+        Book savedBook = bookRepository.save(book);
+        return Response.fromEntity(savedBook);
+    }
+
+    // 7. 책 수정
+    public Response updateBook(Long id, Request request) {
+        Book book = bookRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Book not found with id: " + id));
+
+        if (!book.getIsbn().equals(request.getIsbn()) && bookRepository.existsByIsbn(request.getIsbn())) {
+            throw new IllegalArgumentException("ISBN already exists: " + request.getIsbn());
+        }
 
         book.setTitle(request.getTitle());
         book.setAuthor(request.getAuthor());
+        book.setIsbn(request.getIsbn());
         book.setPrice(request.getPrice());
         book.setPublishDate(request.getPublishDate());
 
-        return BookResponse.from(book);
+        BookDetail detail = book.getBookDetail();
+
+        if (request.getDetailRequest() != null) {
+            if (detail == null) {
+                detail = new BookDetail();
+                detail.setBook(book);
+                book.setBookDetail(detail);
+            }
+            detail.setDescription(request.getDetailRequest().getDescription());
+            detail.setLanguage(request.getDetailRequest().getLanguage());
+            detail.setPageCount(request.getDetailRequest().getPageCount());
+            detail.setPublisher(request.getDetailRequest().getPublisher());
+            detail.setCoverImageUrl(request.getDetailRequest().getCoverImageUrl());
+            detail.setEdition(request.getDetailRequest().getEdition());
+        } else if (detail != null) {
+            // 요청에 상세정보가 없으면 기존 상세정보 삭제 처리(필요 시)
+            book.setBookDetail(null);
+            bookDetailRepository.delete(detail);
+        }
+
+        Book updatedBook = bookRepository.save(book);
+        return Response.fromEntity(updatedBook);
     }
 
-    // 7. 도서 삭제
-    @Transactional
+    // 8. 책 삭제
     public void deleteBook(Long id) {
         Book book = bookRepository.findById(id)
-                .orElseThrow(() -> new BusinessException("삭제할 도서가 존재하지 않습니다. ID: " + id, HttpStatus.NOT_FOUND));
-
+                .orElseThrow(() -> new IllegalArgumentException("Book not found with id: " + id));
         bookRepository.delete(book);
     }
 }
